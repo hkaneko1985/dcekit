@@ -5,10 +5,10 @@
 from setuptools import setup, find_packages
 
 
-with open('README.md') as f:
+with open('README.md', encoding='utf-8') as f:
     readme = f.read()
 
-with open('LICENSE.txt') as f:
+with open('LICENSE.txt', encoding='utf-8') as f:
     license = f.read()
 
 setup(
@@ -16,6 +16,7 @@ setup(
     version='2.19.1',
     description='Data Chemical Engineering toolkit',
     long_description=readme,
+    long_description_content_type='text/markdown',
     author='Hiromasa Kaneko',
     author_email='hkaneko226@gmail.com',
     url='https://github.com/hkaneko1985/dcekit/',
