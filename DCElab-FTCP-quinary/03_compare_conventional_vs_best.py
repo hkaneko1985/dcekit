@@ -39,7 +39,10 @@ from module.result_analysis import (
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
-DATA_NAME    = "data_query_3_5_elements_property_nsites_below_112"
+# Dataset CSV file name (without extension)
+CSV_NAME     = "data_query_3_5_elements_property_nsites_below_112"
+# Name used for the result directories (same as data_name in 01_main.py)
+DATA_NAME    = "mp_3_5_elements_nsites_112"
 MAX_ELMS     = 5
 MAX_SITES    = 112
 RANDOM_STATE = 21
@@ -47,13 +50,17 @@ PROP         = ["formation_energy_per_atom", "band_gap"]
 
 # True: also update/save the regression head (y_hat) weights (corrected);
 # False: leave them un-updated (same as the original FTCP implementation by Ren et al.)
-# Keep this value identical in 01, 02 and 03.
-update_regressor_weights = False
+# Keep this value identical in 01 to 05.
+update_regressor_weights = True
 
 # Number of samples per n_elements for the 100-sample CIF set
 N_PER_NELEM = {3: 35, 4: 35, 5: 30}
 
-OUT_ROOT = os.path.join(BASE_DIR, "result_for_paper")
+# Trained models with the fixed (un-updated) regression head are read from a separate directory
+model_result_name = DATA_NAME if update_regressor_weights else DATA_NAME + "_fixed_regressor"
+
+# Results with the fixed (un-updated) regression head are written to a separate directory
+OUT_ROOT = os.path.join(BASE_DIR, "result_for_paper" if update_regressor_weights else "result_for_paper_fixed_regressor")
 os.makedirs(OUT_ROOT, exist_ok=True)
 
 # Target bond pairs for bond-length error analysis
@@ -127,7 +134,7 @@ print("=" * 60)
 elm_str     = joblib.load(os.path.join(BASE_DIR, "data/element.pkl"))
 Ntotal_elms = len(elm_str)
 
-df_full = pd.read_csv(os.path.join(BASE_DIR, f"./{DATA_NAME}.csv"), index_col=0)
+df_full = pd.read_csv(os.path.join(BASE_DIR, f"./{CSV_NAME}.csv"), index_col=0)
 
 
 def _cnt(s):
@@ -232,7 +239,7 @@ for tag in all_eval_tags:
     cfg = tag_to_cfg(tag)
     print(f"\n  Evaluating: {tag}")
     try:
-        vae          = build_and_load(cfg, X_test, y_test, BASE_DIR, DATA_NAME, update_regressor_weights)
+        vae          = build_and_load(cfg, X_test, y_test, BASE_DIR, model_result_name, update_regressor_weights)
         X_recon_norm = predict_recon(vae, cfg, X_test, y_test)
         X_recon      = inv_minmax(X_recon_norm, scaler_X)
         abc_r, ang_r, coor_r = extract_lattice_coords(X_recon, Ntotal_elms, MAX_SITES)
@@ -390,7 +397,7 @@ if best_tag not in recon_cache:
     print(f"\n  Loading {best_tag} for downstream analyses ...")
     cfg_best_tmp = tag_to_cfg(best_tag)
     try:
-        vae_tmp                = build_and_load(cfg_best_tmp, X_test, y_test, BASE_DIR, DATA_NAME, update_regressor_weights)
+        vae_tmp                = build_and_load(cfg_best_tmp, X_test, y_test, BASE_DIR, model_result_name, update_regressor_weights)
         Xrn_tmp                = predict_recon(vae_tmp, cfg_best_tmp, X_test, y_test)
         recon_cache[best_tag]  = inv_minmax(Xrn_tmp, scaler_X)
         latent_cache[best_tag] = vae_tmp.compress_to_latent(X_test, verbose=0)
@@ -714,6 +721,7 @@ print(df_sum.to_string(index=False))
 # independently selected architecture -- see 02_evaluate_all_models.py).
 # USVAE has no property regressor, so its MAE Ef / MAE Eg columns are
 # expected to be missing/NaN; that is not an error.
+# With update_regressor_weights = False, this table is the source of Table S5.
 
 MODEL_LABELS = {
     conv_tag:       "Conventional SVAE",
@@ -728,7 +736,8 @@ for run_tag, label in MODEL_LABELS.items():
         print(f"  WARNING: {run_tag} ({label}) not in breakdown; skipping in Table 4/5 source.")
         continue
     res = breakdown[run_tag]
-    for sk, table_name in [("3-4", "Table 4"), ("5", "Table 5")]:
+    table_names = ("Table 4", "Table 5") if update_regressor_weights else ("Table S5", "Table S5")
+    for sk, table_name in [("3-4", table_names[0]), ("5", table_names[1])]:
         rows_45.append({
             "Table": table_name,
             "Model": label,
@@ -737,7 +746,7 @@ for run_tag, label in MODEL_LABELS.items():
             **res[sk],
         })
 df_45 = pd.DataFrame(rows_45)
-df_45_path = os.path.join(OUT_ROOT, "summary_table4_table5_source.csv")
+df_45_path = os.path.join(OUT_ROOT, "summary_table4_table5_source.csv" if update_regressor_weights else "summary_tableS5_source.csv")
 df_45.to_csv(df_45_path, index=False)
 print(f"\n  Saved: {df_45_path}")
 print(df_45.to_string(index=False))

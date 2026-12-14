@@ -25,18 +25,25 @@ from module.utils import pad, minmax_fit, minmax_transform, inv_minmax
 # =============================================================================
 # Experiment settings
 # =============================================================================
-data_name = 'data_query_3_5_elements_property_nsites_below_112'
+# Dataset CSV file name (without extension)
+csv_name = 'data_query_3_5_elements_property_nsites_below_112'
 
 # Structural parameters for 3–5-element compounds
 max_elms, min_elms, max_sites = 5, 3, 112
 
+# Name used for the result directories
+data_name = f'mp_{min_elms}_{max_elms}_elements_nsites_{max_sites}'
+
 # True: also update/save the regression head (y_hat) weights (corrected);
 # False: leave them un-updated (same as the original FTCP implementation by Ren et al.)
-# Keep this value identical in 01, 02 and 03.
-update_regressor_weights = False
+# Keep this value identical in 01 to 05.
+update_regressor_weights = True
 
 from module.ftcp_select import select_ftcp
 LossHistoryCallback, FTCP_VAE = select_ftcp(update_regressor_weights)
+
+# Trained models with the fixed (un-updated) regression head are saved to a separate directory
+model_result_name = data_name if update_regressor_weights else data_name + '_fixed_regressor'
 
 # Specify the CNN model to be trained and the network architecture
 network_pattern_numbers = ["0", "1", "2", "3", "4", "5", "6"]
@@ -61,7 +68,7 @@ prop = ['formation_energy_per_atom', 'band_gap']
 # =============================================================================
 # Data loading and preprocessing
 # =============================================================================
-dataframe = pd.read_csv(f'./{data_name}.csv', index_col=0)
+dataframe = pd.read_csv(f'./{csv_name}.csv', index_col=0)
 if code_test:
     dataframe = dataframe.sample(min(100, len(dataframe)), random_state=42)
 
@@ -176,7 +183,7 @@ def MAE_site_coor(SITE_COOR, SITE_COOR_recon, Nsites):
 for cnn_pattern, supervised in product(cnn_patterns, supervised_modes):
     # Set output directory based on VAE type
     vae_type = "SVAE" if supervised else "USVAE"
-    base_dir = f'./{data_name}_result/CNN_{cnn_pattern}/{vae_type}_result'
+    base_dir = f'./{model_result_name}_result/CNN_{cnn_pattern}/{vae_type}_result'
 
     subdirs = {
         "result_dir":       os.path.join(base_dir, "recon_result"),

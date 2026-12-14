@@ -7,7 +7,7 @@ Select which FTCP_VAE implementation is used.
 and passed to select_ftcp() / build_and_load().
 
 Weights trained with one setting must be evaluated with the same setting,
-so keep the value identical in 01, 02 and 03.
+so keep the value identical in 01 to 05.
 """
 
 

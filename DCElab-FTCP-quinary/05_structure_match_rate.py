@@ -28,7 +28,14 @@ from module.result_analysis import (
 # ===========================================================================
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-OUT_ROOT = os.path.join(BASE_DIR, "result_for_paper")
+
+# True: read/write the results of the corrected model (regression head updated);
+# False: read/write the results of the model with the fixed (un-updated) regression head
+# Keep this value identical in 01 to 05.
+update_regressor_weights = True
+
+# Results with the fixed (un-updated) regression head are written to a separate directory
+OUT_ROOT = os.path.join(BASE_DIR, "result_for_paper" if update_regressor_weights else "result_for_paper_fixed_regressor")
 
 CIF_ROOT = os.path.join(OUT_ROOT, "cif_samples_100")
 if not os.path.isdir(CIF_ROOT):

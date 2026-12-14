@@ -38,8 +38,8 @@ The following files are newly written or substantially modified in this work:
 | File | Description |
 |------|-------------|
 | `01_main.py` | Training of all 42 models and per-model evaluation (validation and test sets) |
-| `02_evaluate_all_models.py` | Evaluation of all 42 models by subset (Tables S1/S2) and validation-based model selection |
-| `03_compare_conventional_vs_best.py` | Comparison of the conventional and proposed models on the test set (Tables 4–6, Figures 4–6, S1, S5) |
+| `02_evaluate_all_models.py` | Evaluation of all 42 models by subset (Tables S1/S2; Tables S3/S4 with `update_regressor_weights = False`) and validation-based model selection |
+| `03_compare_conventional_vs_best.py` | Comparison of the conventional and proposed models on the test set (Tables 4–6, Figures 4–6, S1, S5; Table S5 with `update_regressor_weights = False`) |
 | `04_narrow_inverse_design_claims.py` | Coordination number, space group, and unit cell volume analyses (Figures S2–S4) |
 | `05_structure_match_rate.py` | StructureMatcher-based structure match rate (Section 3.4) |
 | `module/FTCP.py` | VAE model with modular encoder/decoder and supervised/unsupervised switching |
@@ -148,8 +148,8 @@ Run the scripts in order from the project root. Each script reads the outputs of
 
 ```bash
 python 01_main.py                            # training (all 42 models)
-python 02_evaluate_all_models.py             # Tables S1/S2 and model selection
-python 03_compare_conventional_vs_best.py    # Tables 4–6, Figures 4–6, S1, S5
+python 02_evaluate_all_models.py             # Tables S1/S2 (Tables S3/S4 with False) and model selection
+python 03_compare_conventional_vs_best.py    # Tables 4–6, Figures 4–6, S1, S5 (Table S5 with False)
 python 04_narrow_inverse_design_claims.py    # Figures S2–S4
 python 05_structure_match_rate.py            # structure match rate
 ```
@@ -159,8 +159,9 @@ python 05_structure_match_rate.py            # structure match rate
 Key settings at the top of `01_main.py`:
 
 ```python
-data_name               = 'data_query_3_5_elements_property_nsites_below_112'
-update_regressor_weights = False          # see the note below (keep identical in 01, 02, 03)
+csv_name                = 'data_query_3_5_elements_property_nsites_below_112'   # dataset CSV file name
+data_name               = f'mp_{min_elms}_{max_elms}_elements_nsites_{max_sites}'  # name of the result directories (mp_3_5_elements_nsites_112)
+update_regressor_weights = True           # see the note below (keep identical in 01 to 05)
 network_pattern_numbers = ["0", "1", "2", "3", "4", "5", "6"]
 cnn_patterns            = ['0', '1', '2']
 supervised_modes        = [True, False]   # SVAE and USVAE
@@ -180,16 +181,16 @@ code_test               = False           # True: quick 100-sample smoke test
 | `True` | `module/FTCP_update.py` | Updated by the optimizer; saved to and loaded from `VAE_weight_pattern*_regression.keras` |
 | `False` | `module/FTCP.py` | Not updated by the optimizer (it is not included in the trainable variables of the model) and not saved |
 
-The same value must be set in `01_main.py`, `02_evaluate_all_models.py`, and `03_compare_conventional_vs_best.py`; weights trained with one setting must be evaluated with the same setting. The USVAE has no regression head and is not affected. Both settings write to the same output directories, so keep the results of each setting in separate directories.
+The same value must be set in all five scripts (`01_main.py` to `05_structure_match_rate.py`); weights trained with one setting must be evaluated with the same setting. The USVAE has no regression head and is not affected. The outputs of the two settings are kept in separate directories. With `True`, `01_main.py` writes the trained models to `{data_name}_result/CNN_*/` and scripts 02–05 write to `result_for_paper/`. With `False`, the trained models are written to `{data_name}_fixed_regressor_result/CNN_*/` (both the SVAE and USVAE models selected in `supervised_modes` are trained there) and scripts 02–05 write to `result_for_paper_fixed_regressor/`. The cached FTCP tensors, split indices, and scalers in `{data_name}_result/` are shared by both settings.
 
-The results reported in the main text of the manuscript were obtained with `update_regressor_weights = False`.
+The results reported in the main text of the manuscript (Tables 3–6, S1, and S2) were obtained with `update_regressor_weights = True`. The results in Tables S3–S5 were obtained with `update_regressor_weights = False`.
 
 The data are split into training (70%, 54,098), validation (10%, 7,729), and test (20%, 15,457) sets. The min-max scalers for the FTCP tensors and the target properties are fitted on the training set only and applied to all three sets without refitting. The split indices and scalers are saved and reused by scripts 02–05.
 
 Outputs:
 
 ```
-data_query_3_5_elements_property_nsites_below_112_result/
+mp_3_5_elements_nsites_112_result/
 ├── FTCP_representation_full.npz     # cached FTCP tensors
 ├── split_indices.pkl                # train/validation/test indices
 ├── scaler_X.pkl, scaler_y.pkl       # scalers fitted on the training set
@@ -201,17 +202,21 @@ data_query_3_5_elements_property_nsites_below_112_result/
     │                                # with update_regressor_weights = True, also VAE_weight_pattern*_regression.keras)
     └── USVAE_result/
         └── ...
+
+mp_3_5_elements_nsites_112_fixed_regressor_result/   # only with update_regressor_weights = False
+└── CNN_{cnn_pattern}/                                # same structure as above
 ```
 
 ### Step 2: Evaluation of all models and model selection (`02_evaluate_all_models.py`)
 
 Set `update_regressor_weights` (top of the script) to the value used in `01_main.py`. Evaluates all 42 models on the validation and test sets, separately for the 3–4-element and 5-element subsets, and selects the best SVAE and the best USVAE using **validation-set metrics only** (sum of the ranks of element accuracy, lattice constant MAPE, lattice angle MAPE, and atomic coordinate MAE). The test set is never used for selection.
 
-Outputs (`result_for_paper/`):
+Outputs (`result_for_paper/`; with `update_regressor_weights = False`, `result_for_paper_fixed_regressor/`):
 
 | File | Content |
 |------|---------|
 | `TableS1_val_3to4elements.csv`, `TableS2_val_5elements.csv` | Validation results of all 42 models (manuscript Tables S1, S2; Table 3 is taken from S2) |
+| `TableS3_val_3to4elements.csv`, `TableS4_val_5elements.csv` | Written instead of the two files above with `update_regressor_weights = False` (manuscript Tables S3, S4 list the SVAE rows) |
 | `test_3to4elements_all_models.csv`, `test_5elements_all_models.csv` | Test results of all 42 models (source of manuscript Tables 4–6 for the selected models) |
 | `*_element_acc_valid_slots.csv` | Element accuracy counted over occupied slots only |
 | `model_ranking_svae.csv`, `model_ranking_usvae.csv` | Ranking used for model selection |
@@ -221,7 +226,7 @@ Outputs (`result_for_paper/`):
 
 Compares the conventional model (CNN 0, pattern 0, SVAE) with the proposed model (CNN 1, pattern 2, SVAE) on the test set. Set `update_regressor_weights` (top of the script) to the value used in `01_main.py`.
 
-| Output (`result_for_paper/`) | Manuscript |
+| Output (`result_for_paper/`; with `False`, `result_for_paper_fixed_regressor/`) | Manuscript |
 |------|------------|
 | `fig_breakdown/FigS1_metric_comparison.png` | Figure S1 |
 | `fig_slot_accuracy/slot_accuracy.png` | Figure 4 |
@@ -230,11 +235,11 @@ Compares the conventional model (CNN 0, pattern 0, SVAE) with the proposed model
 | `fig_latent/Ef_Eg_*.png` | Figure 6 |
 | `cif_samples_100/` | 100 test structures (35 ternary, 35 quaternary, 30 quinary) used in scripts 04 and 05 |
 | `best_worst_reconstructed/` | Per-structure errors and best/worst reconstructed structures |
-| `summary_main_table.csv`, `summary_table4_table5_source.csv` | Summary tables |
+| `summary_main_table.csv`, `summary_table4_table5_source.csv` | Summary tables (Tables 4–6); with `update_regressor_weights = False`, `summary_tableS5_source.csv` (Table S5) |
 
 ### Step 4: Local structure, symmetry, and volume (`04_narrow_inverse_design_claims.py`)
 
-For the 100 test structures in `cif_samples_100/`:
+For the 100 test structures in `cif_samples_100/` (set `update_regressor_weights` at the top of the script to the value used in `01_main.py`; it selects the result directory):
 
 | Output (`result_for_paper/fig_additional/`) | Manuscript |
 |------|------------|
@@ -244,7 +249,7 @@ For the 100 test structures in `cif_samples_100/`:
 
 ### Step 5: Structure match rate (`05_structure_match_rate.py`)
 
-Computes the match rate and normalized RMS displacement with pymatgen `StructureMatcher` (ltol = 0.3, stol = 0.5, angle_tol = 10; default volume scaling) for the 100 test structures. Outputs: `result_for_paper/fig_structure_match/*.csv` (no figure).
+Computes the match rate and normalized RMS displacement with pymatgen `StructureMatcher` (ltol = 0.3, stol = 0.5, angle_tol = 10; default volume scaling) for the 100 test structures. Set `update_regressor_weights` (top of the script) to the value used in `01_main.py`; it selects the result directory. Outputs: `result_for_paper/fig_structure_match/*.csv` (no figure).
 
 ---
 
@@ -286,7 +291,7 @@ Define the dense layers between the convolutional output and the latent space z.
 | Scaling | Min-max scalers fitted on the training set only |
 | Random seed | 42 (Python, NumPy, TensorFlow) |
 | Optimizer | Adam, learning rate 5e-4 |
-| Regression head (SVAE) | Updated and saved with `update_regressor_weights = True`; not updated with `False` (main-text results: `False`; see Step 1) |
+| Regression head (SVAE) | Updated and saved with `update_regressor_weights = True`; not updated with `False` (main-text results: `True`; Tables S3–S5: `False`; see Step 1) |
 | Learning rate schedule | ReduceLROnPlateau (monitor='loss', factor=0.3, patience=4, min_lr=1e-6); set to 1e-4 at epoch 50 and 5e-5 at epoch 100 |
 | Epochs / batch size | 200 / 256 |
 | Loss weights | beta = 2; lambda = 10 (SVAE), 0 (USVAE) |

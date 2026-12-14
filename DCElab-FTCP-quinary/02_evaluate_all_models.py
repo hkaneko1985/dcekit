@@ -32,21 +32,28 @@ from module.result_analysis import (
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
-DATA_NAME = "data_query_3_5_elements_property_nsites_below_112"
+# Dataset CSV file name (without extension)
+CSV_NAME  = "data_query_3_5_elements_property_nsites_below_112"
+# Name used for the result directories (same as data_name in 01_main.py)
+DATA_NAME = "mp_3_5_elements_nsites_112"
 MAX_ELMS  = 5
 MAX_SITES = 112
 PROP      = ["formation_energy_per_atom", "band_gap"]
 
 # True: also update/save the regression head (y_hat) weights (corrected);
 # False: leave them un-updated (same as the original FTCP implementation by Ren et al.)
-# Keep this value identical in 01, 02 and 03.
-update_regressor_weights = False
+# Keep this value identical in 01 to 05.
+update_regressor_weights = True
 
 cnn_patterns_all        = ["0", "1", "2"]
 superviseds_all         = ["SVAE", "USVAE"]
 network_pattern_numbers = ["0", "1", "2", "3", "4", "5", "6"]
 
-OUT_ROOT = os.path.join(BASE_DIR, "result_for_paper")
+# Trained models with the fixed (un-updated) regression head are read from a separate directory
+model_result_name = DATA_NAME if update_regressor_weights else DATA_NAME + "_fixed_regressor"
+
+# Results with the fixed (un-updated) regression head are written to a separate directory
+OUT_ROOT = os.path.join(BASE_DIR, "result_for_paper" if update_regressor_weights else "result_for_paper_fixed_regressor")
 ensure_dir(OUT_ROOT)
 
 # Column names/order match the reconstruction-accuracy table format used in
@@ -69,7 +76,7 @@ print("=" * 60)
 elm_str     = joblib.load(os.path.join(BASE_DIR, "data/element.pkl"))
 Ntotal_elms = len(elm_str)
 
-df_full = pd.read_csv(os.path.join(BASE_DIR, f"./{DATA_NAME}.csv"), index_col=0)
+df_full = pd.read_csv(os.path.join(BASE_DIR, f"./{CSV_NAME}.csv"), index_col=0)
 
 
 def _cnt(s):
@@ -187,7 +194,7 @@ for cnn, sup, net in itertools.product(cnn_patterns_all, superviseds_all, networ
 
     computed_rows = None
     try:
-        vae = build_and_load(cfg, X_test, y_test, BASE_DIR, DATA_NAME, update_regressor_weights)
+        vae = build_and_load(cfg, X_test, y_test, BASE_DIR, model_result_name, update_regressor_weights)
 
         recon = {}
         for dname, d in DATASETS.items():
@@ -227,9 +234,10 @@ for cnn, sup, net in itertools.product(cnn_patterns_all, superviseds_all, networ
     for key in TABLE_KEYS:
         rows[key].append(computed_rows[key] if computed_rows is not None else _nan_row(cnn, sup, net))
 
+# File names follow the table numbers: Tables S1/S2 (True) or Tables S3/S4 (False; SVAE rows)
 TABLE_FILENAMES = {
-    "val_3to4":  "TableS1_val_3to4elements.csv",
-    "val_5":     "TableS2_val_5elements.csv",
+    "val_3to4":  "TableS1_val_3to4elements.csv" if update_regressor_weights else "TableS3_val_3to4elements.csv",
+    "val_5":     "TableS2_val_5elements.csv" if update_regressor_weights else "TableS4_val_5elements.csv",
     "test_3to4": "test_3to4elements_all_models.csv",
     "test_5":    "test_5elements_all_models.csv",
 }
@@ -257,10 +265,10 @@ print("SECTION 3: Best model selection (validation set only)")
 print("=" * 60)
 
 result_all = aggregate_results(
-    BASE_DIR, DATA_NAME, cnn_patterns_all, superviseds_all, network_pattern_numbers
+    BASE_DIR, model_result_name, cnn_patterns_all, superviseds_all, network_pattern_numbers
 )
 
-agg_path = os.path.join(BASE_DIR, f"{DATA_NAME}_result_all.csv")
+agg_path = os.path.join(BASE_DIR, f"{model_result_name}_result_all.csv")
 result_all.to_csv(agg_path)
 print(f"  Saved: {agg_path}  (shape {result_all.shape})")
 
