@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: "Cite this exact version using its Zenodo record and version DOI, if available. See README.md for the separate upstream acknowledgements."
+title: "Allocating a limited simulation budget between direct inverse design and surrogate screening: data and code"
+type: dataset
+version: "1.2"
+authors:
+  - family-names: Kaneko
+    given-names: Hiromasa
+    affiliation: Meiji University
+    orcid: "https://orcid.org/0000-0001-8367-6476"
+keywords:
+  - inverse design
+  - simulation budget
+  - surrogate screening
+  - Gaussian mixture regression
+  - candidate selection
+  - early stopping

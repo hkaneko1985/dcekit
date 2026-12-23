@@ -1,0 +1,6 @@
+dataset,n,unique_idx,y_outside_box,y_5NN_outside,test_x_outside,EGC_first_x_outside
+D1,24,23,15,16,24,12
+D2,24,21,21,19,24,20
+D3,24,20,21,21,23,17
+D4,24,14,23,18,24,12
+D6,24,20,15,16,24,10

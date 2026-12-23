@@ -1,0 +1,8 @@
+method,policy,by1,by2,by3,by4,by5,checks
+Screen,original,157,205,232,249,256,767
+Point7,first,173,220,245,260,265,712
+Point7,ranked,162,208,235,252,265,753
+Point7,last,157,205,232,249,265,767
+Pair,first,184,228,249,260,268,689
+Pair,ranked,167,213,237,250,268,743
+Pair,last,157,205,232,249,268,767
